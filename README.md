@@ -8,14 +8,15 @@ Everything you need is on the releases page: https://github.com/souriscloud/istr
 | --- | --- |
 | `istrek-VERSION-linux-amd64.tar.gz` | The server for Linux on x86-64. It carries its own Erlang runtime. |
 | `istrek-VERSION-linux-amd64.tar.gz.sha256` | Its checksum. |
+| `istrek-VERSION-linux-arm64.tar.gz` and its `.sha256` | The same server for Linux on ARM 64-bit (from 0.9.6). |
 | `LICENSE.md` | The terms. The archive carries a copy as well. |
 | `Istrek-VERSION.dmg` | The Mac app, for macOS 14 or later. |
 | `istrekctl-VERSION.zip` | The command-line tool for the Mac. |
 | `THIRD-PARTY-NOTICES-linux.md` | The licences of the software the server archive carries (Erlang/OTP, Elixir and the libraries). The archive carries a copy as `istrek/THIRD-PARTY-NOTICES.md`. |
 
-`VERSION` stands for the version number, for example `0.9.5`. Only the amd64 build of the server is published.
+`VERSION` stands for the version number, for example `0.9.6`. Releases up to 0.9.5 publish only the amd64 build of the server; from 0.9.6 an arm64 build is published as well. The commands below use amd64: on an ARM machine, write `arm64` for `amd64` in the file names, and fetch the `aarch64` Typst archive in step 2.
 
-The Mac app (`Istrek-VERSION.dmg`) and the command-line tool for the Mac (`istrekctl-VERSION.zip`) are not published yet. They need to be signed and notarized by Apple first, and will appear on the same releases page when they are. Until then, the server, its web pages, its API and its MCP endpoint for agents are what you can use.
+The Mac app and `istrekctl` are signed with an Apple Developer ID and notarized by Apple. The app updates itself from the same releases page.
 
 ## Licence
 
@@ -23,7 +24,7 @@ Istrek is free to use and is not open source. You may run it for yourself or you
 
 ## What you need
 
-- A Linux server on x86-64. Ubuntu 24.04 is the system this guide was tested on.
+- A Linux server on x86-64 (or, from 0.9.6, ARM 64-bit). Ubuntu 24.04 is the system this guide was tested on.
 - PostgreSQL. Versions 16 (the one Ubuntu 24.04 installs) and 18 were tested. The server needs no extensions.
 - Typst, version 0.13 or later (0.15.1 was tested). Istrek uses it to draw invoices and reports as PDF files.
 - A domain name, for example `time.example.com`, pointing at the server. The Mac app refuses to talk to a remote server over plain HTTP, so you need HTTPS.
@@ -35,22 +36,22 @@ You need no Erlang, Elixir, Node or Docker on the server.
 
 ## 1. Download and verify
 
-Download the archive and its checksum on the server. Replace `0.9.5` with the version you want, everywhere in these commands:
+Download the archive and its checksum on the server. Replace `0.9.6` with the version you want, everywhere in these commands:
 
 ```sh
-curl -LO https://github.com/souriscloud/istrek-releases/releases/download/v0.9.5/istrek-0.9.5-linux-amd64.tar.gz
-curl -LO https://github.com/souriscloud/istrek-releases/releases/download/v0.9.5/istrek-0.9.5-linux-amd64.tar.gz.sha256
-sha256sum -c istrek-0.9.5-linux-amd64.tar.gz.sha256
+curl -LO https://github.com/souriscloud/istrek-releases/releases/download/v0.9.6/istrek-0.9.6-linux-amd64.tar.gz
+curl -LO https://github.com/souriscloud/istrek-releases/releases/download/v0.9.6/istrek-0.9.6-linux-amd64.tar.gz.sha256
+sha256sum -c istrek-0.9.6-linux-amd64.tar.gz.sha256
 ```
 
-The last command must print `istrek-0.9.5-linux-amd64.tar.gz: OK`. If it prints `FAILED`, download the archive again.
+The last command must print `istrek-0.9.6-linux-amd64.tar.gz: OK`. If it prints `FAILED`, download the archive again.
 
 Create a system account and unpack the archive:
 
 ```sh
 sudo useradd --system --create-home --home-dir /var/lib/istrek --shell /usr/sbin/nologin istrek
 sudo mkdir -p /opt/istrek
-sudo tar xzf istrek-0.9.5-linux-amd64.tar.gz -C /opt/istrek --strip-components=1
+sudo tar xzf istrek-0.9.6-linux-amd64.tar.gz -C /opt/istrek --strip-components=1
 ```
 
 The program is now `/opt/istrek/bin/istrek`. It can be owned by root. It writes nothing inside its own folder.
@@ -335,7 +336,7 @@ curl https://time.example.com/health
 
 ## 7. Connect the Mac app
 
-Download `Istrek-VERSION.dmg` from the releases page (see the note at the top), open it and drag Istrek to Applications. The first time you open the app with no connection, a sheet asks where your time entries live: Istrek Cloud, My own server, or Look around first. Choose **My own server**. There are three ways to connect.
+Download `Istrek-VERSION.dmg` from the releases page, open it and drag Istrek to Applications. The first time you open the app with no connection, a sheet asks where your time entries live: Istrek Cloud, My own server, or Look around first. Choose **My own server**. There are three ways to connect.
 
 **With an owner token.** Type the server address (`https://time.example.com`) in **Server**, type the token that `bootstrap` printed in **Owner token**, and choose **Connect**.
 
@@ -421,6 +422,8 @@ Back up three things:
 3. **`SECRET_KEY_BASE`** is in the same file. If you change it, people have to sign in again.
 
 To move to a new machine, restore the dump with `pg_restore --no-owner` into an empty database, install the release, use the same environment file, and run the migrate command. Account identities and tokens are kept, so the Mac app keeps working once the address points to the new machine.
+
+To move one account between your server and Istrek Cloud (either way), or between two accounts, use the account's export instead. From 0.9.6, Settings ▸ Data ▸ **Import an export…** in the Mac app, or `istrekctl account-import FILE`, brings an export into an empty account: time entries, catalog, designs, the billing profile, invoices and credit notes with their numbers and PDFs, payments and reports. The server shows what the file holds before anything is written. Credentials, the plan, import sources and the change history stay behind. The upload may be up to 100 MB (`ISTREK_ACCOUNT_IMPORT_MAX_MB`); a proxy other than Caddy may need its request body limit raised for `/api/v1/account/import`.
 
 ## 11. Upgrading
 
