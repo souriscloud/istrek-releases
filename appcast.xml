@@ -3,6 +3,149 @@
     <channel>
         <title>Istrek</title>
         <item>
+            <title>0.9.6</title>
+            <pubDate>Wed, 23 Dec 2026 01:47:10 +0100</pubDate>
+            <sparkle:version>906</sparkle:version>
+            <sparkle:shortVersionString>0.9.6</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[# Istrek 0.9.6
+
+This release closes security holes that let one account stop or exhaust a shared server, so
+anyone who hosts Istrek for others should update. It also moves a whole workspace between
+servers, and the Mac app gains an Appearance tab, Liquid Glass panels, invoice figures that
+filter the list, and charts in the report preview.
+
+The API only gains: `POST /api/v1/account/import`, and `"code": "account_deleted"` on the 401
+that a deleted account's credential gets. Clients of 0.6.0 and later are served.
+
+## New
+
+- **Appearance.** Settings ▸ **Appearance** chooses light or dark, the accent colour, glass and
+  a translucent window. On macOS 26 and later messages, the tour, overlays and the menu-bar
+  tracker use Liquid Glass; cards with content stay solid.
+- **Issued invoices show money.** Each figure above the list says what is still open per
+  currency and filters the list when clicked. New: the **Open** filter, sorting by due date,
+  open amount or recipient, "12 days overdue" on each row, and **Save PDF…** and **Copy
+  number** in a row's menu.
+- **Report preview with charts.** Time per day, week or month and time by project, the same
+  totals the PDF draws. The rows can be ordered by time and copied into a spreadsheet.
+- **Per-account limits on a hosted server.** Every account has ceilings on what it stores
+  and asks for: time entries (100 000), clients (2 000), projects (5 000), issued invoices
+  (10 000), stored document PDFs (1 GB), brandings and templates (50 MB), credentials and
+  connected devices (50), API requests (30 000 an hour) and a few more, all listed in
+  deployment.md under "Per-account limits". Only what would add is refused, with a 422
+  whose sentence the Mac app and `istrekctl` show as it is; the request limit answers 429
+  with `Retry-After`. On in hosted mode and off on a self-hosted server; `ISTREK_QUOTAS`,
+  `ISTREK_QUOTA_<NAME>` and `ISTREK_QUOTA_EXEMPT_FACTOR` change that. Exempt accounts get
+  ten times every limit.
+- **E-mail alerts for the operator.** With `ISTREK_ALERT_EMAIL` set, the server e-mails
+  errors, crashes, billing problems that need a person (such as "a refund may be due" and
+  webhook deliveries that fail their signature check) and accounts that reached a limit,
+  through its own SMTP relay. Alerts are deduped, at most one e-mail every 15 minutes, and
+  carry no secrets or personal data beyond an account id.
+- **Move a workspace between servers.** A full-account export can now be imported into
+  another account, on the same server or another one: from your own Istrek to Istrek Cloud,
+  or back. Settings ▸ Data ▸ **Import an export…**, `istrekctl account-import FILE` and
+  `POST /api/v1/account/import` (the server names the feature `account_import`). The account
+  must be empty. The server previews the file first and writes nothing until the import is
+  confirmed for that same file; the import is then one transaction, all or nothing, and
+  sending the same file again changes nothing. Time entries with their rates, the catalog,
+  designs and logos, templates and schedules, presets, drafts and the billing profile come
+  along, and so do issued invoices and credit notes with their exact numbers, status and
+  stored PDFs, payments and saved reports. Invoice numbering continues after the highest
+  imported number. Credentials, the plan, import sources and the change history stay behind.
+  The file is checked against its manifest and its size is limited
+  (`ISTREK_ACCOUNT_IMPORT_MAX_MB`, 100 MB by default); per-account limits apply.
+- **Read-only accounts can be deleted after twelve months, as the terms say.** A hosted
+  server can e-mail a 30-day notice to an account that has been read-only for eleven months
+  and delete it once it has been read-only for twelve months. Off by default;
+  `ISTREK_DELETE_READ_ONLY=dry-run` only logs what it would do, `on` does it. Only a notice
+  the mail relay accepted counts, and an account that pays in the meantime is kept.
+- **Operator commands to end a trial and to delete an account.**
+  `Istrek.Release.billing_end_trial/1` ends a running trial now, and
+  `Istrek.Release.delete_account/2` deletes an account the way its owner would, ending its
+  subscriptions at Stripe after it. The billing commands take an account id or the user's
+  e-mail address. `Istrek.Release.start/0` starts the application for an `eval` that uses
+  other modules directly.
+- **Exports carry a `manifest.json`** that lists every file with its size and SHA-256 for
+  programs, next to the README for people. Exports made before 0.9.6 can still be imported.
+
+## Changed
+
+- **Single sign-on matches people by the provider's subject.** The server stores the ID
+  token's `sub` with the user and signs a person in by it; the e-mail address is used only
+  the first time, to link an existing user. A user whose address now belongs to another
+  identity at the same provider is refused. The ID token must carry `sub`.
+- HTTP/2 stays off. The Bandit advisory it was switched off for is fixed in the version
+  this server uses, but behind a TLS proxy the backend would only ever be offered
+  HTTP/1.1; deployment.md says why.
+
+## Fixed
+
+- **The payment page links the privacy notice too, in one language.** The line beside the
+  terms box links both the Terms of Service and the Privacy Notice, and Stripe's payment
+  page is shown in English, the language of that line and of the terms, instead of
+  following the browser.
+- **A deleted account is said to be deleted.** For 90 days after an account is deleted, a
+  request with one of its credentials is answered 401 with `"code": "account_deleted"`.
+  The Mac app then says that the account was deleted on the server, removes the plan
+  banner, and offers to remove the account from this Mac instead of asking to reconnect.
+  `istrekctl` says the same.
+- **A time entry can no longer be saved to end in the future by mistake.** The Mac app's
+  editor says so and asks to move the start back or shorten the entry.
+- **Dates in the Mac app are in English**, in the order of the Mac's region (for example
+  "30 December 2026"), instead of the system language inside English sentences.
+- **Security updates.** The server's dependencies were updated for published security
+  fixes, among them Phoenix (its live-update socket), Plug, the PostgreSQL driver and the
+  CSV parser used by imports.
+
+## Security
+
+- One account could stop imports for every account of a server with a malformed import job,
+  or exhaust the server's memory with a crafted ZIP or a long list of large import jobs.
+  These are fixed; anyone who hosts Istrek for others should update.
+- Large request bodies are refused before they are parsed unless they come with a valid
+  credential, waiting changes no longer hold database connections, one account import and
+  three exports run at a time, and import files count against a new limit,
+  `ISTREK_QUOTA_IMPORT_BYTES`.
+- `pdftotext` and Typst no longer inherit the server's environment.
+
+## Before you update
+
+- The database pool is 20 connections instead of 10; `ISTREK_POOL_SIZE` changes it. PostgreSQL's
+  `max_connections` has to allow it.
+- The migration `20261216000100_account_imports` adds the table `account_imports`, which
+  records each completed account import. It is additive.
+- A reverse proxy in front of the server must accept request bodies as large as
+  `ISTREK_ACCOUNT_IMPORT_MAX_MB` (100 MB by default) on `/api/v1/account/import`, or large
+  imports are refused there before they reach Istrek.
+- Run the migrations (`Istrek.Release.migrate()`): `users` gains two nullable columns for
+  the single sign-on subject. Existing users are linked at their next single sign-on;
+  0.9.5 runs on the migrated database.
+- On a hosted server the per-account limits are on after the update. Check them against
+  your largest accounts first, or start with `ISTREK_QUOTAS=off`.
+- The migration `20261216120000_read_only_retention` adds two nullable columns to
+  `billing_accounts` and the table `deleted_credentials`. It is additive.
+- Optional: `ISTREK_DELETE_READ_ONLY` (`off` by default; try `dry-run` first).
+- Optional: `ISTREK_ALERT_EMAIL` (needs `ISTREK_SMTP_HOST`), `ISTREK_ALERT_INTERVAL_MINUTES`,
+  `ISTREK_ALERT_REPEAT_MINUTES`.
+
+## Known limits
+
+- The server is published for Linux on amd64 and, from this release, on arm64
+  (`istrek-0.9.6-linux-arm64.tar.gz`). It is not published for other systems.
+- The Mac app (`Istrek-0.9.6.dmg`) and `istrekctl` (`istrekctl-0.9.6.zip`) are signed,
+  notarized and published on the same releases page. The Mac app updates itself from it.
+- Google's tag cannot be unloaded: when a visitor withdraws consent, Google Analytics stops
+  from the next page on. Clarity stops at once.
+- Istrek has not been audited or penetration-tested by an outside party.
+]]></description>
+            <enclosure url="https://github.com/souriscloud/istrek-releases/releases/download/v0.9.6/Istrek-0.9.6.dmg" length="22238746" type="application/octet-stream" sparkle:edSignature="Zb3iNFLjWcGj6CFhYdmmCChcCNvMDxiaxKrbHyeiiSQN6rppSuOvgzddmFqoomfWxJfWSuBIUjw+scvvn2t+Dg=="/>
+            <sparkle:deltas>
+                <enclosure url="https://github.com/souriscloud/istrek-releases/releases/download/v0.9.6/Istrek906-905.delta" sparkle:deltaFrom="905" length="3752222" type="application/octet-stream" sparkle:deltaFromSparkleExecutableSize="976432" sparkle:deltaFromSparkleLocales="de,he,ar,el,ja,fa,uk" sparkle:edSignature="gr4UOT1w248nSXWopPCY8Pi7GgcuSSDFUR5blZFU5M+nIVS5xXlWMBUgkvTagZnnuZ6wita+/YlC8Tc1dfGoAw=="/>
+            </sparkle:deltas>
+        </item>
+        <item>
             <title>0.9.5</title>
             <pubDate>Sun, 08 Nov 2026 15:28:21 +0100</pubDate>
             <sparkle:version>905</sparkle:version>
